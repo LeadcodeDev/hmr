@@ -12,6 +12,7 @@ class _FakeStrategy implements RunStrategy {
   final _events = StreamController<RunnerEvent>.broadcast();
   final reloads = <String>[];
   final restarts = <String>[];
+  final sent = <Object?>[];
 
   @override
   Stream<RunnerEvent> get events => _events.stream;
@@ -38,7 +39,7 @@ class _FakeStrategy implements RunStrategy {
   }
 
   @override
-  Future<void> send(Object? m) async {}
+  Future<void> send(Object? m) async => sent.add(m);
 
   @override
   Future<void> dispose() async => _events.close();
@@ -58,6 +59,8 @@ void main() {
       watcher: FileWatcher(dir.path),
       debounce: const Duration(milliseconds: 50),
     );
+    final events = <RunnerEvent>[];
+    orch.events.listen(events.add);
     await orch.start();
     await Future<void>.delayed(const Duration(milliseconds: 200));
 
@@ -67,6 +70,9 @@ void main() {
     await orch.stop();
     expect(strat.reloads, isNotEmpty);
     expect(strat.reloads.first, contains('a.dart'));
+    final changes = events.whereType<FileChanged>();
+    expect(changes.map((e) => e.change.path), contains('a.dart'));
+    expect(strat.sent, changes);
   });
 
   test('reload() and restart() proxy through to the strategy', () async {

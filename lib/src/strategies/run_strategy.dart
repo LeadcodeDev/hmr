@@ -14,6 +14,8 @@ abstract interface class RunStrategy {
   /// as a shape-change fallback.
   Future<ReloadOutcome> restart({String trigger, FsEvent? fileEvent});
 
+  /// Hands [message] to the running child. The orchestrator uses it to forward
+  /// the [FileChanged] events it produces to the runtime hooks.
   Future<void> send(Object? message);
   Future<void> dispose();
 }

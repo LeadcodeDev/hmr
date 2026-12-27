@@ -274,7 +274,7 @@ class VmServiceProcessStrategy implements RunStrategy {
 
   @override
   Future<void> send(Object? message) async {
-    // Use dart:developer service extensions for app communication.
+    if (message is RunnerEvent) await _bridge?.dispatch(message);
   }
 
   @override

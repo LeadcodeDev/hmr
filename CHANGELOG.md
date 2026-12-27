@@ -12,6 +12,8 @@
 - Output printed by the app before `hmr` attaches is no longer lost.
 - Quitting or restarting no longer waits forever for an app that ignores
   SIGTERM: it is killed after `VmServiceProcessStrategy.killTimeout` (5 s).
+- `onFileCreated`, `onFileModified`, `onFileDeleted` and the `fileChanged`
+  JSON event now fire. Nothing emitted them before.
 - Quitting during a restart no longer leaves the new child running.
 
 ## 2.1.0

@@ -12,6 +12,10 @@ class ReloadOrchestrator {
   final List<FsFilter> filters;
   final Duration debounce;
 
+  // Synchronous so that the strategy's last events are delivered before
+  // [stop] completes.
+  final _events = StreamController<RunnerEvent>.broadcast(sync: true);
+  late final StreamSubscription<RunnerEvent> _strategySub;
   StreamSubscription<FsEvent>? _sub;
 
   ReloadOrchestrator({
@@ -19,9 +23,16 @@ class ReloadOrchestrator {
     required this.watcher,
     this.filters = const [],
     this.debounce = Duration.zero,
-  });
+  }) {
+    _strategySub = strategy.events.listen(
+      _events.add,
+      onError: _events.addError,
+    );
+  }
 
-  Stream<RunnerEvent> get events => strategy.events;
+  /// Everything the strategy emits, plus one [FileChanged] per accepted file
+  /// event.
+  Stream<RunnerEvent> get events => _events.stream;
 
   Future<void> start() async {
     await strategy.start();
@@ -30,6 +41,12 @@ class ReloadOrchestrator {
     for (final f in filters) {
       stream = stream.where(f);
     }
+    stream = stream.map((e) {
+      final change = FileChanged(DateTime.now(), e);
+      _events.add(change);
+      unawaited(strategy.send(change));
+      return e;
+    });
     if (debounce > Duration.zero) {
       stream = stream.transform(debounceTrailing(debounce));
     }
@@ -49,5 +66,7 @@ class ReloadOrchestrator {
     await _sub?.cancel();
     await watcher.dispose();
     await strategy.dispose();
+    await _strategySub.cancel();
+    await _events.close();
   }
 }

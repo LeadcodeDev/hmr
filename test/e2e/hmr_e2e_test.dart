@@ -1,6 +1,8 @@
 @Tags(['e2e'])
 library;
 
+import 'dart:io';
+
 
 import 'package:test/test.dart';
 
@@ -144,4 +146,33 @@ void main() {
       expect(hmr.runningApps, isEmpty);
     }, testOn: '!windows');
   }
+
+  test('runtime file hooks fire in the app', () async {
+    final hmrRoot = Directory.current.uri;
+    final packages = File('.dart_tool/package_config.json')
+        .readAsStringSync()
+        .replaceFirst('"rootUri": "../"', '"rootUri": "$hmrRoot"');
+    final hmr = await HmrSession.start(files: {
+      '.dart_tool/package_config.json': packages,
+      'bin/app.dart': '''
+import 'dart:async';
+import 'package:hmr/runtime.dart';
+void main() {
+  Hmr.instance.init();
+  Hmr.instance.onFileCreated((c) => print('created \${c.path}'));
+  Hmr.instance.onFileDeleted((c) => print('deleted \${c.path}'));
+  Timer.periodic(const Duration(seconds: 1), (_) {});
+}
+''',
+    });
+    addTearDown(hmr.dispose);
+    await hmr.ready();
+
+    hmr.write('lib/extra.dart', '');
+    await hmr.prints('created lib');
+    File('${hmr.root.path}/lib/extra.dart').deleteSync();
+    await hmr.prints('deleted lib');
+
+    expect(hmr.events.map((e) => e['event']), contains('fileChanged'));
+  });
 }
