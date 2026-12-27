@@ -17,6 +17,11 @@
 - `ProcessCrashed.stderr` keeps the last 1000 lines instead of the whole
   session.
 
+### Deprecated
+
+- `RunnerState` and its subclasses, and the `YamlFile` extension. Nothing in
+  the package uses them; they go away in 3.0.0.
+
 ### Fixes
 
 - Saving code that does not compile keeps the app running and shows the

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:yaml/yaml.dart';
 
+@Deprecated('Use loadYaml from package:yaml. Will be removed in 3.0.0.')
 extension YamlFile on File {
   Future<T> readAsYaml<T extends dynamic>(
       {T Function(Map<String, dynamic> payload)? constructor}) async {
