@@ -12,7 +12,7 @@ It runs your program as a child process attached to the Dart VM service, then pa
 | ---------------------------------- | --------------------------------------------------------------------------- |
 | 🪄 Zero configuration              | `dart pub global activate hmr` then `hmr` — that's it                       |
 | ⚡ True hot reload                 | Patches the running isolate via the VM service; state is preserved          |
-| 🔁 Automatic full-restart fallback | Shape changes (new fields, etc.) silently fall back to a full restart       |
+| 🔁 Automatic full-restart fallback | Changes the VM cannot reload (enum to class, etc.) trigger a full restart    |
 | ⌨️ Hot keys                        | `r` reload · `R` restart · `c` clear · `h` help · `q` quit                  |
 | 🧠 Typed runtime API               | Opt into `package:hmr/runtime.dart` to react to events from inside your app |
 | 🧩 Composable library              | Build your own runner from `RunStrategy` + `FileWatcher` + `Presenter`      |
@@ -48,6 +48,8 @@ to your `pubspec.yaml` and run it as `dart run hmr`:
 dev_dependencies:
   hmr: ^2.0.0
 ```
+
+If your app imports `package:hmr/runtime.dart`, list it under `dependencies`.
 
 ## Usage modes
 
@@ -174,17 +176,17 @@ hmr:
 | `entrypoint` | `String`       | `bin/<package>.dart` then `bin/main.dart` | Path (relative to project root) to the Dart file `hmr` runs.                            |
 | `debounce`   | `int` (ms)     | `0`                                       | Coalesce file-system events within this window into a single reload. Must be `>= 0`.    |
 | `includes`   | `List<String>` | `['**.dart']`                             | Glob patterns; a file change only triggers a reload if it matches at least one include. |
-| `excludes`   | `List<String>` | `[]` (plus built-in ignores)              | Glob patterns; matching files are dropped even if `includes` would accept them.         |
+| `excludes`   | `List<String>` | tests, build, docs, IDE and editor files  | Glob patterns; matching files are dropped even if `includes` would accept them.         |
 
 **Entrypoint resolution priority** (highest wins):
 
-1. Positional CLI argument (reserved — not currently exposed)
-2. `hmr.entrypoint` in `pubspec.yaml`
-3. `bin/<package-name>.dart`
-4. `bin/main.dart`
+1. `hmr.entrypoint` in `pubspec.yaml` (must exist)
+2. `bin/<package-name>.dart`
+3. `bin/main.dart`
 
-`hmr` always ignores `.git`, `.dart_tool`, `.idea`, `.vscode`, and `~`
-regardless of `includes` / `excludes`.
+Setting `excludes` replaces the default list (see `defaultExcludes` in
+[`filters.dart`](lib/src/pipeline/filters.dart)). Only `.dart_tool` is always
+ignored.
 
 Globs use the [`glob`](https://pub.dev/packages/glob) package syntax. They
 are anchored at the project root, so `lib/**.dart` matches `lib/a.dart`
@@ -226,7 +228,7 @@ Hmr.instance.init();
 | `void onFileCreated(handler)`             | Fires for each `FsCreated` file event.                               |
 | `void onFileModified(handler)`            | Fires for each `FsModified` file event.                              |
 | `void onFileDeleted(handler)`             | Fires for each `FsDeleted` file event.                               |
-| `void onFileMoved(handler)`               | Fires for each `FsMoved` file event.                                 |
+| `void onFileMoved(handler)`               | Never fired by the built-in watcher: a rename is a delete + create.  |
 
 Handler exceptions are caught and logged to stderr — a buggy hook never
 crashes your app.
@@ -284,19 +286,20 @@ epoch).
 
 | `event`            | Extra fields                                            |
 | ------------------ | ------------------------------------------------------- |
-| `started`          | —                                                       |
+| `started`          | `elapsedMs`, `entrypoint`, `serviceUri`, `devToolsUri`  |
 | `fileChanged`      | `change` (FsEvent: `kind`, `path`, `at`, optional `to`) |
 | `compileStarted`   | `trigger`, optional `fileEvent`, optional `kind`        |
 | `compileSucceeded` | `elapsedMs`                                             |
 | `compileFailed`    | `stderr`                                                |
-| `reloadSucceeded`  | `kind` (`hotReload` or `hotRestart`)                    |
+| `reloadSucceeded`  | `kind` (`reload` or `restart`)                          |
 | `reloadFailed`     | `reason`                                                |
 | `processCrashed`   | `exitCode`, `stderr` (last 1000 lines, verbatim)        |
 | `output`           | `stream` (`stdout` or `stderr`), `line`                 |
 | `stopped`          | —                                                       |
 
 `FsEvent.kind` is one of `created`, `modified`, `deleted`, `moved`.
-`moved` events additionally carry a `to` field with the destination path.
+The built-in watcher never emits `moved`: it reports a rename as `deleted`
+then `created`. A custom watcher can, with a `to` field for the destination.
 
 Runtime-API handlers receive deserialized `RunnerEvent` objects of the
 matching sealed class — you never parse JSON yourself.
