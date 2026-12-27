@@ -62,7 +62,7 @@ class HmrSession {
 
   List<Map<String, Object?>> get events => [
         for (final line in stdoutLines)
-          if (line.startsWith('{')) jsonDecode(line) as Map<String, Object?>,
+          jsonDecode(line) as Map<String, Object?>,
       ];
 
   void write(String path, String content) => _write(root, path, content);

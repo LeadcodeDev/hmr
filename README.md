@@ -242,7 +242,7 @@ Import `package:hmr/hmr.dart` to get the composable pieces.
 | `anchorGlobs(root, globs)`    | Makes project-relative globs match the paths `FileWatcher` emits.                   |
 | `ReloadOrchestrator`          | Wires strategy + watcher + filters + debounce. Exposes `start/stop/reload/restart`. |
 | `AnsiPresenter`               | Default human-readable terminal output.                                             |
-| `JsonPresenter`               | One JSON object per event line (same schema as `--format=json`).                    |
+| `JsonPresenter`               | One JSON object per event line. Pass `writeOutput` as the strategy's `onOutput`.    |
 | `Presenter` (interface)       | Implement `attach(Stream<RunnerEvent>)` + `dispose()` for custom output.            |
 | `HotKeyController`            | Reads raw stdin, emits `HotKey` enum values. Injectable input + raw-mode fn.        |
 | `EntrypointResolver`          | Reusable entrypoint resolution (CLI → config → conventions).                        |
@@ -265,6 +265,8 @@ ReloadOrchestrator({
 VmServiceProcessStrategy({
   required File entrypoint,
   List<String> args = const [],
+  OutputHandler onOutput = printOutput, // called for each line the app prints
+  Duration killTimeout = const Duration(seconds: 5),
   VmServiceLauncherFn? launcher, // override for tests
 });
 ```
@@ -279,12 +281,13 @@ epoch).
 | ------------------ | ------------------------------------------------------- |
 | `started`          | —                                                       |
 | `fileChanged`      | `change` (FsEvent: `kind`, `path`, `at`, optional `to`) |
-| `compileStarted`   | `trigger`, optional `fileEvent`                         |
+| `compileStarted`   | `trigger`, optional `fileEvent`, optional `kind`        |
 | `compileSucceeded` | `elapsedMs`                                             |
 | `compileFailed`    | `stderr`                                                |
 | `reloadSucceeded`  | `kind` (`hotReload` or `hotRestart`)                    |
 | `reloadFailed`     | `reason`                                                |
 | `processCrashed`   | `exitCode`, `stderr` (verbatim, no truncation)          |
+| `output`           | `stream` (`stdout` or `stderr`), `line`                 |
 | `stopped`          | —                                                       |
 
 `FsEvent.kind` is one of `created`, `modified`, `deleted`, `moved`.

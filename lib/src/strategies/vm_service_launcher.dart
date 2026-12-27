@@ -8,11 +8,12 @@ import 'package:vm_service/vm_service.dart';
 import 'child_process.dart';
 
 /// Output of [launchWithVmService]. Carries the live child process, an open
-/// VM service connection, the post-URI stderr stream, and the URLs the VM
+/// VM service connection, its output streams, and the URLs the VM
 /// printed at startup (used by presenters to surface debug entrypoints).
 class LaunchResult {
   final Process process;
   final VmService service;
+  final Stream<String> stdoutLines;
   final Stream<String> stderrLines;
   final String serviceUri;
   final String? devToolsUri;
@@ -20,6 +21,7 @@ class LaunchResult {
   LaunchResult({
     required this.process,
     required this.service,
+    this.stdoutLines = const Stream.empty(),
     required this.stderrLines,
     required this.serviceUri,
     required this.devToolsUri,
@@ -61,7 +63,8 @@ Future<LaunchResult> launchWithVmService(
     },
   );
 
-  // Single-subscription: buffers what the child prints until the caller listens.
+  // Single-subscription: they buffer what the child prints until the caller listens.
+  final stdoutController = StreamController<String>();
   final stderrController = StreamController<String>();
   final serviceUriCompleter = Completer<String>();
   final devToolsUriCompleter = Completer<String?>();
@@ -80,19 +83,22 @@ Future<LaunchResult> launchWithVmService(
     }
   }
 
+  // The app may print anything, including bytes that are not UTF-8.
+  const decoder = Utf8Decoder(allowMalformed: true);
+
   // Dart 3.8+ prints the VM service URI to stdout; earlier versions used
   // stderr. Scan both so we handle either runtime. VM service info lines
   // are suppressed from terminal output since HMR owns the process lifecycle.
-  process.stdout
-      .transform(utf8.decoder)
-      .transform(const LineSplitter())
-      .listen((line) {
-        scan(line);
-        if (!_isVmServiceLine(line)) stdout.writeln(line);
-      });
+  process.stdout.transform(decoder).transform(const LineSplitter()).listen(
+    (line) {
+      scan(line);
+      if (!_isVmServiceLine(line)) stdoutController.add(line);
+    },
+    onDone: stdoutController.close,
+  );
 
   process.stderr
-      .transform(utf8.decoder)
+      .transform(decoder)
       .transform(const LineSplitter())
       .listen(
         (line) {
@@ -141,6 +147,7 @@ Future<LaunchResult> launchWithVmService(
   return LaunchResult(
     process: process,
     service: service,
+    stdoutLines: stdoutController.stream,
     stderrLines: stderrController.stream,
     serviceUri: serviceUri,
     devToolsUri: devToolsUri,
