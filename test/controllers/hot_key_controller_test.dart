@@ -108,4 +108,19 @@ void main() {
     await controller.stop();
     expect(rawModeCalls.last, isFalse);
   });
+
+  test('restores the terminal before closing the input', () async {
+    final calls = <String>[];
+    final input = StreamController<List<int>>(
+      onCancel: () => calls.add('cancel'),
+    );
+    final controller = HotKeyController(
+      input: input.stream,
+      setRawMode: (enabled) => calls.add('raw=$enabled'),
+    )..start();
+
+    await controller.stop();
+
+    expect(calls, ['raw=true', 'raw=false', 'cancel']);
+  });
 }

@@ -163,12 +163,9 @@ class AnsiPresenter implements Presenter {
     String? debugUri,
   }) async {
     final version = await resolveHmrVersion();
+    // No screen clear: the app has already printed its own startup output.
     _out.writeAnsiAll([
-      const CursorPosition.moveTo(0, 0),
-      Clear.afterCursor,
-      Clear.allAndScrollback,
-    ]);
-    _out.writeAnsiAll([
+      AsciiControl.lineFeed,
       Print('  '),
       SetStyles(Style.foreground(_accent), Style.bold),
       Print('HMR'),

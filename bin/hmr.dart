@@ -158,5 +158,11 @@ Future<void> main(List<String> arguments) async {
 
   hotKeys.start();
 
-  await orchestrator.start();
+  try {
+    await orchestrator.start();
+  } catch (e) {
+    await hotKeys.stop();
+    stderr.writeln('[hmr] could not start: $e');
+    exit(1);
+  }
 }

@@ -76,4 +76,33 @@ void main() {
     expect((await hmr.next('reloadSucceeded'))['kind'], 'restart');
     await hmr.prints('back');
   });
+
+  test('an app that does not compile at startup starts once fixed', () async {
+    final hmr = await HmrSession.start(files: {
+      'lib/msg.dart': "String msg() => 'broken'\n",
+    });
+    addTearDown(hmr.dispose);
+
+    // A slow machine attaches first and sees the failure as a crash.
+    final failure = await hmr.ready('compileFailed', 'processCrashed');
+    expect(failure['stderr'], contains("Expected ';' after this"));
+
+    hmr.write('lib/msg.dart', HmrSession.message('fixed'));
+
+    expect((await hmr.next('reloadSucceeded'))['kind'], 'restart');
+    await hmr.prints('fixed');
+  });
+
+  test('stderr written before hmr attaches is shown', () async {
+    final hmr = await HmrSession.start(files: {
+      'bin/app.dart': appEntrypoint.replaceFirst(
+        'void main() {',
+        "void main() {\n  stderr.writeln('early');",
+      ).replaceFirst("import '../", "import 'dart:io';\nimport '../"),
+    });
+    addTearDown(hmr.dispose);
+    await hmr.ready();
+
+    expect(hmr.stderrLines, contains('early'));
+  });
 }
