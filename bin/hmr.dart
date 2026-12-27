@@ -4,6 +4,7 @@ import 'package:args/args.dart';
 import 'package:glob/glob.dart';
 import 'package:hmr/hmr.dart';
 import 'package:path/path.dart' as path;
+import 'package:yaml/yaml.dart';
 
 final _argParser = ArgParser()
   ..addOption(
@@ -44,41 +45,17 @@ Future<void> main(List<String> arguments) async {
     exit(1);
   }
 
-  final pubSpec = await pubSpecFile.readAsYaml();
-
-  Config? config;
-  if (pubSpec['hmr'] != null) {
-    try {
-      config = Config.of(pubSpec['hmr']);
-    } on ConfigError catch (e) {
-      stderr.writeln('[hmr] config error: $e');
-      exit(1);
-    }
-  }
-
-  final entryParts = <String>[Directory.current.path];
-  if (config?.entrypoint case final String e) {
-    entryParts.add(e);
-  } else {
-    entryParts.addAll(['bin', '${pubSpec['name']}.dart']);
-  }
-
-  final entrypoint = File(path.joinAll(entryParts));
-  if (!entrypoint.existsSync()) {
-    final red = stderr.hasTerminal ? '\x1B[31m' : '';
-    final reset = stderr.hasTerminal ? '\x1B[0m' : '';
-    stderr.writeln('$red[hmr] entrypoint not found: ${entrypoint.path}$reset');
-
-    if (config?.entrypoint != null) {
-      stderr.writeln(
-        '$red[hmr] check the `hmr.entrypoint` value in pubspec.yaml.$reset',
-      );
-    } else {
-      stderr.writeln(
-        '$red[hmr] set `hmr.entrypoint` in pubspec.yaml or create bin/${pubSpec['name']}.dart.$reset',
-      );
-    }
-    exit(1);
+  final YamlMap pubSpec;
+  final Config? config;
+  final File entrypoint;
+  try {
+    pubSpec = _parsePubspec(pubSpecFile);
+    config = pubSpec['hmr'] == null ? null : Config.parse(pubSpec['hmr']);
+    entrypoint = _resolveEntrypoint(config, pubSpec['name']);
+  } on ConfigError catch (e) {
+    _fail('config error: $e');
+  } on EntrypointResolutionError catch (e) {
+    _fail('$e');
   }
 
   final strategy = VmServiceProcessStrategy(
@@ -165,4 +142,35 @@ Future<void> main(List<String> arguments) async {
     stderr.writeln('[hmr] could not start: $e');
     exit(1);
   }
+}
+
+YamlMap _parsePubspec(File file) {
+  try {
+    final yaml = loadYaml(file.readAsStringSync());
+    if (yaml is YamlMap) return yaml;
+  } on YamlException catch (e) {
+    throw ConfigError('pubspec.yaml', e.message);
+  }
+  throw ConfigError('pubspec.yaml', 'expected a map of fields');
+}
+
+File _resolveEntrypoint(Config? config, Object? packageName) {
+  final configured = config?.entrypoint;
+  final entrypoint = EntrypointResolver(
+    projectRoot: Directory.current,
+    packageName: packageName is String ? packageName : null,
+  ).resolve(cliArg: configured);
+
+  // An explicit entrypoint never falls back to another file.
+  if (configured != null && !entrypoint.existsSync()) {
+    throw ConfigError('entrypoint', 'file not found: ${entrypoint.path}');
+  }
+  return entrypoint;
+}
+
+Never _fail(String message) {
+  final (red, reset) =
+      stderr.hasTerminal ? ('\x1B[31m', '\x1B[0m') : ('', '');
+  stderr.writeln('$red[hmr] $message$reset');
+  exit(1);
 }
