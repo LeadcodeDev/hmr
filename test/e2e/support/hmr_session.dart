@@ -116,6 +116,15 @@ class HmrSession {
     }
   }
 
+  /// Command lines of the supervised app still running.
+  List<String> get runningApps {
+    final ps = Process.runSync('ps', ['-axo', 'command']);
+    final app = p.join(root.path, 'bin', 'app.dart');
+    return LineSplitter.split(ps.stdout as String)
+        .where((command) => command.contains(app))
+        .toList();
+  }
+
   Future<void> dispose() async {
     process.kill();
     await process.exitCode.timeout(

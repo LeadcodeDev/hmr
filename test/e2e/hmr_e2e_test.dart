@@ -1,6 +1,7 @@
 @Tags(['e2e'])
 library;
 
+
 import 'package:test/test.dart';
 
 import 'support/hmr_session.dart';
@@ -105,4 +106,42 @@ void main() {
 
     expect(hmr.stderrLines, contains('early'));
   });
+
+  test('quitting kills an app that ignores SIGTERM', () async {
+    final hmr = await HmrSession.start(files: {
+      'bin/app.dart': '''
+import 'dart:async';
+import 'dart:io';
+void main() {
+  ProcessSignal.sigterm.watch().listen((_) {});
+  Timer.periodic(const Duration(seconds: 1), (_) {});
+}
+''',
+    });
+    addTearDown(hmr.dispose);
+    await hmr.ready();
+
+    hmr.process.kill();
+
+    expect(await hmr.process.exitCode.timeout(const Duration(seconds: 12)), 0);
+    expect(hmr.runningApps, isEmpty);
+  }, testOn: '!windows');
+
+  // The child used to outlive hmr depending on where the restart was.
+  for (final delay in [100, 300, 400, 500, 700]) {
+    test('quitting ${delay}ms into a restart leaves no child', () async {
+      final hmr = await HmrSession.start();
+      addTearDown(hmr.dispose);
+      await hmr.ready();
+
+      hmr.process.stdin.write('R');
+      await hmr.process.stdin.flush();
+      await Future<void>.delayed(Duration(milliseconds: delay));
+      hmr.process.stdin.write('q');
+      await hmr.process.stdin.flush();
+
+      expect(await hmr.process.exitCode, 0);
+      expect(hmr.runningApps, isEmpty);
+    }, testOn: '!windows');
+  }
 }
