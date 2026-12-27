@@ -14,6 +14,11 @@ final _argParser = ArgParser()
     help:
         'Output format: "ansi" (human-readable) or "json" (one JSON object per line).',
   )
+  ..addFlag(
+    'forward-stdin',
+    negatable: false,
+    help: 'Send stdin to the app instead of reading hot keys from it.',
+  )
   ..addFlag('help',
       abbr: 'h', negatable: false, help: 'Show this help message.');
 
@@ -36,6 +41,7 @@ Future<void> main(List<String> arguments) async {
   }
 
   final appArgs = args.rest;
+  final forwardStdin = args['forward-stdin'] as bool;
 
   final pubSpecFile = File('pubspec.yaml');
   if (!pubSpecFile.existsSync()) {
@@ -62,6 +68,7 @@ Future<void> main(List<String> arguments) async {
   final strategy = VmServiceProcessStrategy(
     entrypoint: entrypoint,
     args: appArgs,
+    input: forwardStdin ? stdin : null,
     onOutput: presenter is JsonPresenter ? presenter.writeOutput : printOutput,
   );
 
@@ -126,7 +133,7 @@ Future<void> main(List<String> arguments) async {
     }
   });
 
-  hotKeys.start();
+  if (!forwardStdin) hotKeys.start();
 
   try {
     await orchestrator.start();

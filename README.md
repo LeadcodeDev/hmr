@@ -193,9 +193,13 @@ and `lib/sub/b.dart`.
 ### CLI flags
 
 ```
--f, --format     Output format: "ansi" (default) or "json"
--h, --help       Show usage
+-f, --format         Output format: "ansi" (default) or "json"
+    --forward-stdin  Send stdin to the app instead of reading hot keys from it
+-h, --help           Show usage
 ```
+
+Hot keys and the app cannot share stdin. Use `--forward-stdin` when the app
+reads it; press Ctrl+C to quit in that mode.
 
 Arguments after `--` are forwarded to the child process verbatim.
 
@@ -265,6 +269,7 @@ ReloadOrchestrator({
 VmServiceProcessStrategy({
   required File entrypoint,
   List<String> args = const [],
+  Stream<List<int>>? input, // relayed to the app's stdin
   OutputHandler onOutput = printOutput, // called for each line the app prints
   Duration killTimeout = const Duration(seconds: 5),
   VmServiceLauncherFn? launcher, // override for tests

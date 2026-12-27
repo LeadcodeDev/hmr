@@ -202,4 +202,34 @@ Future<void> main() async {
 
     await hmr.until('app output', () => hmr.stdoutLines.contains('one'));
   });
+
+  test('--forward-stdin relays input to the app across restarts', () async {
+    const echo = '''
+import 'dart:convert';
+import 'dart:io';
+void main() => stdin
+    .transform(utf8.decoder)
+    .transform(const LineSplitter())
+    .listen((l) => print('got \$l'), onDone: () => print('eof'));
+''';
+    final hmr = await HmrSession.start(
+      files: {'bin/app.dart': echo},
+      args: ['--format=json', '--forward-stdin'],
+    );
+    addTearDown(hmr.dispose);
+    await hmr.ready();
+
+    hmr.process.stdin.writeln('q');
+    await hmr.process.stdin.flush();
+    await hmr.prints('got q');
+
+    hmr.write('bin/app.dart', '$echo// edited\n');
+    await hmr.next('compileStarted');
+    hmr.process.stdin.writeln('during restart');
+    await hmr.process.stdin.flush();
+    await hmr.prints('got during restart');
+
+    await hmr.process.stdin.close();
+    await hmr.prints('eof');
+  });
 }
