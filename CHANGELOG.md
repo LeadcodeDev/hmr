@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Fixes
+
+- Saving code that does not compile keeps the app running and shows the
+  compiler error. The next valid save reloads.
+
 ## 2.1.0
 
 Focus on perceived reload latency and terminal UX polish. No breaking
