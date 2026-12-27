@@ -106,7 +106,9 @@ void main() {
     addTearDown(hmr.dispose);
     await hmr.ready();
 
-    expect(hmr.stderrLines, contains('early'));
+    final early = hmr.events.where((e) => e['line'] == 'early').single;
+    expect(early, containsPair('event', 'output'));
+    expect(early, containsPair('stream', 'stderr'));
   });
 
   test('quitting kills an app that ignores SIGTERM', () async {
@@ -174,5 +176,30 @@ void main() {
     await hmr.prints('deleted lib');
 
     expect(hmr.events.map((e) => e['event']), contains('fileChanged'));
+  });
+
+  test('app output is wrapped, even when it is not UTF-8', () async {
+    final hmr = await HmrSession.start(files: {
+      'bin/app.dart': '''
+import 'dart:io';
+Future<void> main() async {
+  stdout.add([0xff, 0x0a]);
+  print('{"event":"fake"}');
+  await Future<void>.delayed(const Duration(minutes: 1));
+}
+''',
+    });
+    addTearDown(hmr.dispose);
+    await hmr.ready();
+
+    final output = hmr.events.where((e) => e['event'] == 'output');
+    expect(output.map((e) => e['line']), ['\uFFFD', '{"event":"fake"}']);
+  });
+
+  test('the ansi format leaves app output as is', () async {
+    final hmr = await HmrSession.start(args: const []);
+    addTearDown(hmr.dispose);
+
+    await hmr.until('app output', () => hmr.stdoutLines.contains('one'));
   });
 }

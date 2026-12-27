@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../domain/events.dart';
+import '../strategies/vm_service_process_strategy.dart';
 import 'presenter.dart';
 
 /// Writes one JSON object per line for each [RunnerEvent].
@@ -22,6 +23,21 @@ class JsonPresenter implements Presenter {
 
   @override
   Future<void> dispose() async => _sub?.cancel();
+
+  /// Writes a line printed by the app as an `output` event, so that the stream
+  /// stays parseable. Pass it as `VmServiceProcessStrategy.onOutput`.
+  void writeOutput(OutputChannel channel, String line) =>
+      _out.writeln(jsonEncode({
+        'event': 'output',
+        'ts': DateTime.now().millisecondsSinceEpoch,
+        'stream': channel.name,
+        'line': line,
+      }));
+
+  static String _kindName(ReloadKind kind) => switch (kind) {
+        ReloadKind.hotReload => 'reload',
+        ReloadKind.hotRestart => 'restart',
+      };
 
   void _render(RunnerEvent event) {
     final ts = event.at.millisecondsSinceEpoch;
@@ -46,11 +62,12 @@ class JsonPresenter implements Presenter {
           'ts': ts,
           'change': change.toJson(),
         },
-      CompileStarted(:final trigger, :final fileEvent) => {
+      CompileStarted(:final trigger, :final fileEvent, :final kind) => {
           'event': 'compileStarted',
           'ts': ts,
           'trigger': trigger,
           if (fileEvent != null) 'fileEvent': fileEvent.toJson(),
+          if (kind != null) 'kind': _kindName(kind),
         },
       CompileSucceeded(:final elapsed) => {
           'event': 'compileSucceeded',
@@ -65,10 +82,7 @@ class JsonPresenter implements Presenter {
       ReloadSucceeded(:final kind) => {
           'event': 'reloadSucceeded',
           'ts': ts,
-          'kind': switch (kind) {
-            ReloadKind.hotReload => 'reload',
-            ReloadKind.hotRestart => 'restart',
-          },
+          'kind': _kindName(kind),
         },
       ReloadFailed(:final reason) => {
           'event': 'reloadFailed',

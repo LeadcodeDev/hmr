@@ -13,6 +13,15 @@ import 'vm_service_launcher.dart';
 typedef VmServiceLauncherFn = Future<LaunchResult> Function(
     File entrypoint, List<String> args);
 
+enum OutputChannel { stdout, stderr }
+
+/// Receives each line printed by the child.
+typedef OutputHandler = void Function(OutputChannel channel, String line);
+
+/// Default [OutputHandler]: prints on the matching stream of this process.
+void printOutput(OutputChannel channel, String line) =>
+    (channel == OutputChannel.stdout ? stdout : stderr).writeln(line);
+
 /// Exit code of the `dart` executable when the program does not compile.
 const _compileErrorExitCode = 254;
 
@@ -20,6 +29,9 @@ class VmServiceProcessStrategy implements RunStrategy {
   final File entrypoint;
   final List<String> args;
   final VmServiceLauncherFn _launcher;
+
+  /// Defaults to [printOutput].
+  final OutputHandler onOutput;
 
   /// How long the child may take to exit on SIGTERM before it is killed.
   final Duration killTimeout;
@@ -52,6 +64,7 @@ class VmServiceProcessStrategy implements RunStrategy {
   VmServiceProcessStrategy({
     required this.entrypoint,
     this.args = const [],
+    this.onOutput = printOutput,
     this.killTimeout = const Duration(seconds: 5),
     VmServiceLauncherFn? launcher,
   }) : _launcher = launcher ?? launchWithVmService;
@@ -92,9 +105,10 @@ class VmServiceProcessStrategy implements RunStrategy {
     _devToolsUri = result.devToolsUri;
     final errors = <String>[];
     final stderrDone = Completer<void>();
+    result.stdoutLines.listen((line) => onOutput(OutputChannel.stdout, line));
     result.stderrLines.listen(
       (line) {
-        stderr.writeln(line);
+        onOutput(OutputChannel.stderr, line);
         errors.add(line);
       },
       onDone: () {

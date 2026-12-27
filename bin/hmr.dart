@@ -57,9 +57,12 @@ Future<void> main(List<String> arguments) async {
     _fail('$e');
   }
 
+  final presenter =
+      args['format'] == 'json' ? JsonPresenter() : AnsiPresenter();
   final strategy = VmServiceProcessStrategy(
     entrypoint: entrypoint,
     args: appArgs,
+    onOutput: presenter is JsonPresenter ? presenter.writeOutput : printOutput,
   );
 
   final root = Directory.current.path;
@@ -83,12 +86,7 @@ Future<void> main(List<String> arguments) async {
     debounce: Duration(milliseconds: config?.debounce ?? 0),
   );
 
-  final Presenter presenter;
-  if (args['format'] == 'json') {
-    presenter = JsonPresenter()..attach(orchestrator.events);
-  } else {
-    presenter = AnsiPresenter()..attach(orchestrator.events);
-  }
+  presenter.attach(orchestrator.events);
 
   final hotKeys = HotKeyController();
 
@@ -124,7 +122,7 @@ Future<void> main(List<String> arguments) async {
           '[hmr] r: reload | R: restart | c: clear | q: quit | h: help',
         );
       case HotKey.clear:
-        stdout.write('\x1B[2J\x1B[H');
+        if (presenter is AnsiPresenter) stdout.write('\x1B[2J\x1B[H');
     }
   });
 

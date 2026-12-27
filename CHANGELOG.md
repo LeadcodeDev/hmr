@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Changed
+
+- `--format=json` wraps what the app prints in `output` events, so that every
+  stdout line is a JSON object. Consumers reading the raw app output from that
+  stream need to read `line` instead.
+- `compileStarted` JSON events carry `kind`.
+
 ### Fixes
 
 - Saving code that does not compile keeps the app running and shows the
@@ -20,6 +27,7 @@
   instead of an unhandled exception.
 - File changes are detected on Windows and in projects whose path contains
   glob characters. Custom runners should build their globs with `anchorGlobs`.
+- An app printing bytes that are not UTF-8 no longer crashes `hmr`.
 - Quitting during a restart no longer leaves the new child running.
 
 ## 2.1.0
