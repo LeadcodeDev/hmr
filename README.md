@@ -18,7 +18,7 @@ It runs your program as a child process attached to the Dart VM service, then pa
 | 🧩 Composable library              | Build your own runner from `RunStrategy` + `FileWatcher` + `Presenter`      |
 | 🎯 Targeted file watching          | Glob `includes` / `excludes` configured in `pubspec.yaml`                   |
 | 🧾 Structured output               | `--format=json` for one JSON event per line, pipeable into anything         |
-| 💥 Crash visibility                | Child stack traces are surfaced verbatim — no truncation, ever              |
+| 💥 Crash visibility                | Child stack traces are surfaced verbatim (last 1000 stderr lines)           |
 
 ## Contents
 
@@ -291,7 +291,7 @@ epoch).
 | `compileFailed`    | `stderr`                                                |
 | `reloadSucceeded`  | `kind` (`hotReload` or `hotRestart`)                    |
 | `reloadFailed`     | `reason`                                                |
-| `processCrashed`   | `exitCode`, `stderr` (verbatim, no truncation)          |
+| `processCrashed`   | `exitCode`, `stderr` (last 1000 lines, verbatim)        |
 | `output`           | `stream` (`stdout` or `stderr`), `line`                 |
 | `stopped`          | —                                                       |
 

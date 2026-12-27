@@ -13,6 +13,9 @@
   stdout line is a JSON object. Consumers reading the raw app output from that
   stream need to read `line` instead.
 - `compileStarted` JSON events carry `kind`.
+- Files saved while a reload is running share one follow-up reload.
+- `ProcessCrashed.stderr` keeps the last 1000 lines instead of the whole
+  session.
 
 ### Fixes
 
