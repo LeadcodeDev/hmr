@@ -12,7 +12,9 @@ List<Map<String, Object?>> _collect(List<RunnerEvent> events) {
   final presenter = JsonPresenter(out: sink);
   final ctrl = StreamController<RunnerEvent>(sync: true);
   presenter.attach(ctrl.stream);
-  for (final e in events) ctrl.add(e);
+  for (final e in events) {
+    ctrl.add(e);
+  }
   ctrl.close();
   return lines.map((l) => jsonDecode(l) as Map<String, Object?>).toList();
 }

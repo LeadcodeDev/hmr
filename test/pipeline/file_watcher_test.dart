@@ -34,8 +34,7 @@ void main() {
 
     await Future<void>.delayed(const Duration(milliseconds: 200));
 
-    final first =
-        fw.stream.firstWhere((e) => e.path.endsWith('new.txt'));
+    final first = fw.stream.firstWhere((e) => e.path.endsWith('new.txt'));
 
     await File(p.join(dir.path, 'new.txt')).writeAsString('created');
 

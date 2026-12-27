@@ -3,7 +3,6 @@ library;
 
 import 'dart:io';
 
-
 import 'package:test/test.dart';
 
 import 'support/hmr_session.dart';
@@ -98,10 +97,12 @@ void main() {
 
   test('stderr written before hmr attaches is shown', () async {
     final hmr = await HmrSession.start(files: {
-      'bin/app.dart': appEntrypoint.replaceFirst(
-        'void main() {',
-        "void main() {\n  stderr.writeln('early');",
-      ).replaceFirst("import '../", "import 'dart:io';\nimport '../"),
+      'bin/app.dart': appEntrypoint
+          .replaceFirst(
+            'void main() {',
+            "void main() {\n  stderr.writeln('early');",
+          )
+          .replaceFirst("import '../", "import 'dart:io';\nimport '../"),
     });
     addTearDown(hmr.dispose);
     await hmr.ready();

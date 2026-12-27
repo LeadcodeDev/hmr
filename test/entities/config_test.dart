@@ -33,23 +33,26 @@ void main() {
 
     test('rejects non-string entrypoint', () {
       final yaml = YamlMap.wrap({'entrypoint': 42});
-      expect(() => Config.of(yaml),
+      expect(
+          () => Config.of(yaml),
           throwsA(isA<ConfigError>()
               .having((e) => e.field, 'field', 'entrypoint')));
     });
 
     test('rejects non-int debounce', () {
       final yaml = YamlMap.wrap({'debounce': '50ms'});
-      expect(() => Config.of(yaml),
-          throwsA(isA<ConfigError>()
-              .having((e) => e.field, 'field', 'debounce')));
+      expect(
+          () => Config.of(yaml),
+          throwsA(
+              isA<ConfigError>().having((e) => e.field, 'field', 'debounce')));
     });
 
     test('rejects negative debounce', () {
       final yaml = YamlMap.wrap({'debounce': -1});
-      expect(() => Config.of(yaml),
-          throwsA(isA<ConfigError>()
-              .having((e) => e.field, 'field', 'debounce')));
+      expect(
+          () => Config.of(yaml),
+          throwsA(
+              isA<ConfigError>().having((e) => e.field, 'field', 'debounce')));
     });
 
     test('rejects non-list includes', () {
@@ -58,7 +61,9 @@ void main() {
     });
 
     test('rejects list with non-string element in excludes', () {
-      final yaml = YamlMap.wrap({'excludes': ['valid', 42]});
+      final yaml = YamlMap.wrap({
+        'excludes': ['valid', 42]
+      });
       expect(() => Config.of(yaml), throwsA(isA<ConfigError>()));
     });
 
@@ -69,7 +74,9 @@ void main() {
     });
 
     test('includes items are Glob instances matching the pattern', () {
-      final c = Config.of(YamlMap.wrap({'includes': ['**.dart']}));
+      final c = Config.of(YamlMap.wrap({
+        'includes': ['**.dart']
+      }));
       final glob = c.includes!.first;
       expect(glob.matches('lib/main.dart'), isTrue);
       expect(glob.matches('pubspec.yaml'), isFalse);

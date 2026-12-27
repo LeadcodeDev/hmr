@@ -14,7 +14,9 @@ void main() {
     });
 
     test('reset sets value back to zero', () {
-      final c = Counter()..increment()..increment();
+      final c = Counter()
+        ..increment()
+        ..increment();
       c.reset();
       expect(c.value, 0);
     });
