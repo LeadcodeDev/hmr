@@ -21,17 +21,30 @@ class VmServiceProcessStrategy implements RunStrategy {
   final List<String> args;
   final VmServiceLauncherFn _launcher;
 
+  /// How long the child may take to exit on SIGTERM before it is killed.
+  final Duration killTimeout;
+
   Process? _process;
   VmService? _service;
   String? _mainIsolateId;
   String? _serviceUri;
   String? _devToolsUri;
   RuntimeBridge? _bridge;
-  Future<void>? _inFlight;
+  Future<void> _lastOperation = Future.value();
+  bool _disposed = false;
 
   final _events = StreamController<RunnerEvent>.broadcast();
 
+  /// Runs [operation] once every earlier one is done, so that at most one
+  /// child exists at any time.
+  Future<T> _serialized<T>(Future<T> Function() operation) {
+    final result = _lastOperation.then((_) => operation());
+    _lastOperation = result.then((_) {}, onError: (_) {});
+    return result;
+  }
+
   void _emit(RunnerEvent e) {
+    if (_events.isClosed) return;
     _events.add(e);
     unawaited(_bridge?.dispatch(e));
   }
@@ -39,6 +52,7 @@ class VmServiceProcessStrategy implements RunStrategy {
   VmServiceProcessStrategy({
     required this.entrypoint,
     this.args = const [],
+    this.killTimeout = const Duration(seconds: 5),
     VmServiceLauncherFn? launcher,
   }) : _launcher = launcher ?? launchWithVmService;
 
@@ -48,7 +62,10 @@ class VmServiceProcessStrategy implements RunStrategy {
   /// Launches the child. When it does not compile, emits [CompileFailed] and
   /// returns normally: the next [reload] launches it again.
   @override
-  Future<void> start() async {
+  Future<void> start() => _serialized(_start);
+
+  Future<void> _start() async {
+    if (_disposed) return;
     final sw = Stopwatch()..start();
     try {
       await _launch();
@@ -88,9 +105,9 @@ class VmServiceProcessStrategy implements RunStrategy {
       },
     );
     Future<LaunchException> failure(int exitCode) async {
-      await stderrDone.future;
-      _process = null;
-      _service = null;
+      await stderrDone.future
+          .timeout(const Duration(seconds: 2), onTimeout: () {});
+      await _killProcess();
       return LaunchException(exitCode, errors.join('\n'));
     }
 
@@ -144,44 +161,29 @@ class VmServiceProcessStrategy implements RunStrategy {
   Future<ReloadOutcome> reload({
     String trigger = 'manual',
     FsEvent? fileEvent,
-  }) async {
-    final previous = _inFlight ?? Future.value();
-    final completer = Completer<void>();
-    _inFlight = completer.future;
-    try {
-      await previous;
-      return await _doReload(trigger, fileEvent);
-    } finally {
-      completer.complete();
-      if (identical(_inFlight, completer.future)) _inFlight = null;
-    }
-  }
+  }) =>
+      _serialized(() => _doReload(trigger, fileEvent));
 
   @override
   Future<ReloadOutcome> restart({
     String trigger = 'manual',
     FsEvent? fileEvent,
-  }) async {
-    final previous = _inFlight ?? Future.value();
-    final completer = Completer<void>();
-    _inFlight = completer.future;
-    try {
-      await previous;
-      _emit(CompileStarted(
-        DateTime.now(),
-        trigger,
-        fileEvent: fileEvent,
-        kind: ReloadKind.hotRestart,
-      ));
-      final sw = Stopwatch()..start();
-      return await _relaunch(sw);
-    } finally {
-      completer.complete();
-      if (identical(_inFlight, completer.future)) _inFlight = null;
-    }
+  }) =>
+      _serialized(() => _doRestart(trigger, fileEvent));
+
+  Future<ReloadOutcome> _doRestart(String trigger, FsEvent? fileEvent) async {
+    if (_disposed) return ReloadOutcome.failed;
+    _emit(CompileStarted(
+      DateTime.now(),
+      trigger,
+      fileEvent: fileEvent,
+      kind: ReloadKind.hotRestart,
+    ));
+    return _relaunch(Stopwatch()..start());
   }
 
   Future<ReloadOutcome> _doReload(String trigger, FsEvent? fileEvent) async {
+    if (_disposed) return ReloadOutcome.failed;
     // Entry point changes require a full restart — main() won't re-execute
     // after a hot reload so any initialisation changes would be invisible.
     // We decide before emitting so the CompileStarted event carries the
@@ -265,10 +267,9 @@ class VmServiceProcessStrategy implements RunStrategy {
     _bridge = null;
     final proc = _process;
     _process = null; // clear before kill so _watchForCrash ignores this exit
-    proc?.kill(ProcessSignal.sigterm);
-    try {
-      await proc?.exitCode;
-    } catch (_) {}
+    if (proc == null) return;
+    proc.kill(ProcessSignal.sigterm);
+    await proc.exitWithin(killTimeout);
   }
 
   @override
@@ -277,7 +278,13 @@ class VmServiceProcessStrategy implements RunStrategy {
   }
 
   @override
-  Future<void> dispose() async {
+  Future<void> dispose() {
+    _disposed = true;
+    return _serialized(_dispose);
+  }
+
+  Future<void> _dispose() async {
+    if (_events.isClosed) return;
     await _killProcess();
     _emit(RunnerStopped(DateTime.now()));
     await _events.close();
