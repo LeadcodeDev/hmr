@@ -17,6 +17,14 @@ final class Config {
 
   Config({this.entrypoint, this.debounce, this.includes, this.excludes});
 
+  /// Parses the raw value of the `hmr` key of a pubspec.
+  factory Config.parse(Object? value) {
+    if (value is! YamlMap) {
+      throw ConfigError('hmr', 'expected a map, got ${value.runtimeType}');
+    }
+    return Config.of(value);
+  }
+
   factory Config.of(YamlMap payload) {
     String? entrypoint;
     if (payload.containsKey('entrypoint')) {
@@ -57,7 +65,11 @@ final class Config {
       if (e is! String) {
         throw ConfigError(field, 'list elements must be strings, got ${e.runtimeType}');
       }
-      return Glob(e);
+      try {
+        return Glob(e);
+      } on FormatException catch (error) {
+        throw ConfigError(field, 'invalid glob "$e": ${error.message}');
+      }
     }).toList();
   }
 }

@@ -14,6 +14,10 @@
   SIGTERM: it is killed after `VmServiceProcessStrategy.killTimeout` (5 s).
 - `onFileCreated`, `onFileModified`, `onFileDeleted` and the `fileChanged`
   JSON event now fire. Nothing emitted them before.
+- The CLI falls back to `bin/main.dart` when `bin/<package>.dart` is missing,
+  as documented.
+- An invalid pubspec, `hmr:` block or glob is reported as a config error
+  instead of an unhandled exception.
 - Quitting during a restart no longer leaves the new child running.
 
 ## 2.1.0

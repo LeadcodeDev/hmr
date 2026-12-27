@@ -60,7 +60,7 @@ class EntrypointResolver {
     if (File(fallback).existsSync()) return File(fallback);
 
     throw EntrypointResolutionError(
-      'No Dart entrypoint found. Pass one explicitly: `hmr bin/server.dart`.',
+      'No Dart entrypoint found. Set `hmr.entrypoint` in pubspec.yaml.',
       checked,
     );
   }
