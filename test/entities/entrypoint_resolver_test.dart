@@ -84,8 +84,13 @@ void main() {
         () => r.resolve(),
         throwsA(
           isA<EntrypointResolutionError>()
-              .having((e) => e.candidates, 'candidates',
-                  containsAll([p.join('bin', 'absent.dart'), p.join('bin', 'main.dart')]))
+              .having(
+                  (e) => e.candidates,
+                  'candidates',
+                  containsAll([
+                    p.join('bin', 'absent.dart'),
+                    p.join('bin', 'main.dart')
+                  ]))
               .having((e) => e.toString(), 'toString',
                   contains('No Dart entrypoint found')),
         ),

@@ -140,8 +140,7 @@ void main() {
       expect(bridge.isAvailable, isTrue);
     });
 
-    test('init polls until the extension appears within the timeout',
-        () async {
+    test('init polls until the extension appears within the timeout', () async {
       final svc = _FakeVmService(isolateExtensions: <String>[]);
       final bridge = RuntimeBridge(service: svc, isolateId: 'isolates/1');
 

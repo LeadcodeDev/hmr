@@ -119,7 +119,8 @@ class Hmr {
       }
       final json = (jsonDecode(raw) as Map).cast<String, Object?>();
       dispatch(RunnerEvent.fromJson(json));
-      return developer.ServiceExtensionResponse.result(jsonEncode({'ok': true}));
+      return developer.ServiceExtensionResponse.result(
+          jsonEncode({'ok': true}));
     } catch (e, st) {
       return developer.ServiceExtensionResponse.error(
         developer.ServiceExtensionResponse.extensionError,

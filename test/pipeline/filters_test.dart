@@ -74,13 +74,15 @@ void main() {
       const root = r'C:\Users\dev\app';
       expect(matches(p.Style.windows, root, '**.dart', r'lib\a.dart'), isTrue);
       expect(matches(p.Style.windows, root, 'test/**', r'lib\a.dart'), isFalse);
-      expect(matches(p.Style.windows, r'\\srv\share\app', '**.dart', r'lib\a.dart'),
+      expect(
+          matches(
+              p.Style.windows, r'\\srv\share\app', '**.dart', r'lib\a.dart'),
           isTrue);
     });
 
     test('keeps absolute patterns', () {
-      expect(matches(p.Style.posix, '/app', '/app/lib/**', 'lib/a.dart'),
-          isTrue);
+      expect(
+          matches(p.Style.posix, '/app', '/app/lib/**', 'lib/a.dart'), isTrue);
     });
   });
 

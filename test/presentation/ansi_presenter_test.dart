@@ -41,16 +41,15 @@ Future<List<String>> _captureLines(List<RunnerEvent> events,
   final presenter = AnsiPresenter(out: sink, showBanner: showBanner);
   final ctrl = StreamController<RunnerEvent>(sync: true);
   presenter.attach(ctrl.stream);
-  for (final e in events) ctrl.add(e);
+  for (final e in events) {
+    ctrl.add(e);
+  }
   await ctrl.close();
   // Banner rendering kicks off async work; await the cached version future
   // to ensure it has resolved, then yield to the event loop for the writes.
   await resolveHmrVersion();
   await Future<void>.delayed(Duration.zero);
-  return sink.output
-      .split('\n')
-      .where((l) => l.trim().isNotEmpty)
-      .toList();
+  return sink.output.split('\n').where((l) => l.trim().isNotEmpty).toList();
 }
 
 void main() {
@@ -69,7 +68,8 @@ void main() {
           entrypoint: 'bin/main.dart'),
     ], showBanner: true);
     // Strip ANSI escape sequences for substring assertions.
-    final plain = lines.join('\n').replaceAll(RegExp(r'\x1B\[[0-9;]*[A-Za-z]'), '');
+    final plain =
+        lines.join('\n').replaceAll(RegExp(r'\x1B\[[0-9;]*[A-Za-z]'), '');
     expect(plain, contains('HMR'));
     expect(plain, contains('ready in '));
     expect(plain, contains('215 ms'));

@@ -169,8 +169,7 @@ File _resolveEntrypoint(Config? config, Object? packageName) {
 }
 
 Never _fail(String message) {
-  final (red, reset) =
-      stderr.hasTerminal ? ('\x1B[31m', '\x1B[0m') : ('', '');
+  final (red, reset) = stderr.hasTerminal ? ('\x1B[31m', '\x1B[0m') : ('', '');
   stderr.writeln('$red[hmr] $message$reset');
   exit(1);
 }

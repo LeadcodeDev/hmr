@@ -24,7 +24,8 @@ void main() {
       );
       expect(fixture.existsSync(), isTrue, reason: 'fixture missing');
 
-      final markerDir = await Directory.systemTemp.createTemp('hmr_bridge_e2e_');
+      final markerDir =
+          await Directory.systemTemp.createTemp('hmr_bridge_e2e_');
       final marker = File(p.join(markerDir.path, 'events.ndjson'));
 
       final result = await launchWithVmService(fixture, [marker.path]);
@@ -73,8 +74,9 @@ void main() {
               .where((l) => l.isNotEmpty)
               .toList();
           if (lines.length >= 3) {
-            decoded =
-                lines.map((l) => jsonDecode(l) as Map<String, Object?>).toList();
+            decoded = lines
+                .map((l) => jsonDecode(l) as Map<String, Object?>)
+                .toList();
             break;
           }
           await Future<void>.delayed(const Duration(milliseconds: 50));

@@ -79,8 +79,7 @@ class AnsiPresenter implements Presenter {
       case ReloadSucceeded():
         _pendingTrigger = null;
       case ReloadFailed(:final at, :final reason):
-        _reloadLine(
-            at, 'error', _pendingTrigger, Color.red,
+        _reloadLine(at, 'error', _pendingTrigger, Color.red,
             suffix: reason, count: _repeatCount);
         _pendingTrigger = null;
       case ProcessCrashed(:final exitCode, :final stderr):

@@ -32,7 +32,8 @@ List<Glob> anchorGlobs(
   p.Context? context,
 }) {
   final ctx = context ?? p.context;
-  final prefix = Glob.quote(p.posix.joinAll(ctx.split(root)
+  final prefix = Glob.quote(p.posix.joinAll(ctx
+      .split(root)
       .map((segment) => segment.replaceAll(ctx.separator, '/'))));
   return [
     for (final glob in globs)

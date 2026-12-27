@@ -63,9 +63,8 @@ void main() {
     });
 
     test('CompileStarted without fileEvent', () {
-      final back =
-          RunnerEvent.fromJson(CompileStarted(at, 'hotkey:r').toJson())
-              as CompileStarted;
+      final back = RunnerEvent.fromJson(CompileStarted(at, 'hotkey:r').toJson())
+          as CompileStarted;
       expect(back.trigger, 'hotkey:r');
       expect(back.fileEvent, isNull);
     });
@@ -89,21 +88,22 @@ void main() {
 
     test('CompileFailed stderr is preserved verbatim (multiline)', () {
       const stderr = 'Error: bla\n  at foo.dart:1:1\n  at bar.dart:2:2';
-      final back =
-          RunnerEvent.fromJson(CompileFailed(at, stderr).toJson())
-              as CompileFailed;
+      final back = RunnerEvent.fromJson(CompileFailed(at, stderr).toJson())
+          as CompileFailed;
       expect(back.stderr, stderr);
     });
 
     test('ReloadSucceeded hotReload', () {
       final back = RunnerEvent.fromJson(
-          ReloadSucceeded(at, ReloadKind.hotReload).toJson()) as ReloadSucceeded;
+              ReloadSucceeded(at, ReloadKind.hotReload).toJson())
+          as ReloadSucceeded;
       expect(back.kind, ReloadKind.hotReload);
     });
 
     test('ReloadSucceeded hotRestart', () {
       final back = RunnerEvent.fromJson(
-          ReloadSucceeded(at, ReloadKind.hotRestart).toJson()) as ReloadSucceeded;
+              ReloadSucceeded(at, ReloadKind.hotRestart).toJson())
+          as ReloadSucceeded;
       expect(back.kind, ReloadKind.hotRestart);
     });
 
@@ -114,10 +114,10 @@ void main() {
     });
 
     test('ProcessCrashed preserves exitCode and full stderr', () {
-      final stack = List.generate(60, (i) => '#$i  frame_$i (file.dart:$i)')
-          .join('\n');
-      final back = RunnerEvent.fromJson(
-              ProcessCrashed(at, 137, stack).toJson()) as ProcessCrashed;
+      final stack =
+          List.generate(60, (i) => '#$i  frame_$i (file.dart:$i)').join('\n');
+      final back = RunnerEvent.fromJson(ProcessCrashed(at, 137, stack).toJson())
+          as ProcessCrashed;
       expect(back.exitCode, 137);
       expect(back.stderr, stack);
       expect(back.stderr.split('\n'), hasLength(60));

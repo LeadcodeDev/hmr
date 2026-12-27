@@ -97,35 +97,32 @@ Future<LaunchResult> launchWithVmService(
     onDone: stdoutController.close,
   );
 
-  process.stderr
-      .transform(decoder)
-      .transform(const LineSplitter())
-      .listen(
-        (line) {
-          scan(line);
-          if (!_isVmServiceLine(line)) stderrController.add(line);
-        },
-        onError: (Object e, StackTrace st) {
-          stderrController.addError(e, st);
-          if (!serviceUriCompleter.isCompleted) {
-            serviceUriCompleter.completeError(e, st);
-          }
-          if (!devToolsUriCompleter.isCompleted) {
-            devToolsUriCompleter.complete(null);
-          }
-        },
-        onDone: () {
-          stderrController.close();
-          if (!serviceUriCompleter.isCompleted) {
-            serviceUriCompleter.completeError(
-              StateError('VM service URI not found in child process output'),
-            );
-          }
-          if (!devToolsUriCompleter.isCompleted) {
-            devToolsUriCompleter.complete(null);
-          }
-        },
-      );
+  process.stderr.transform(decoder).transform(const LineSplitter()).listen(
+    (line) {
+      scan(line);
+      if (!_isVmServiceLine(line)) stderrController.add(line);
+    },
+    onError: (Object e, StackTrace st) {
+      stderrController.addError(e, st);
+      if (!serviceUriCompleter.isCompleted) {
+        serviceUriCompleter.completeError(e, st);
+      }
+      if (!devToolsUriCompleter.isCompleted) {
+        devToolsUriCompleter.complete(null);
+      }
+    },
+    onDone: () {
+      stderrController.close();
+      if (!serviceUriCompleter.isCompleted) {
+        serviceUriCompleter.completeError(
+          StateError('VM service URI not found in child process output'),
+        );
+      }
+      if (!devToolsUriCompleter.isCompleted) {
+        devToolsUriCompleter.complete(null);
+      }
+    },
+  );
 
   final String serviceUri;
   final VmService service;
