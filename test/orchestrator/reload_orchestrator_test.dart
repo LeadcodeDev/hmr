@@ -84,6 +84,7 @@ void main() {
       strategy: strat,
       watcher: FileWatcher(dir.path),
     );
+    addTearDown(orch.stop);
 
     await orch.reload(trigger: 'hotkey:r');
     await orch.restart(trigger: 'hotkey:R');

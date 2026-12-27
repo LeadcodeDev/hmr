@@ -129,7 +129,7 @@ Future<void> main(List<String> args) async {
     debounce: const Duration(milliseconds: 50),
     filters: [
       ignoreSegment(const ['.git', '.dart_tool']),
-      includeGlobs([Glob(path.join(root, '**.dart'))]),
+      includeGlobs(anchorGlobs(root, [Glob('**.dart')])),
     ],
   );
 
@@ -239,6 +239,7 @@ Import `package:hmr/hmr.dart` to get the composable pieces.
 | `ignoreSegment(List<String>)` | Filter: drop events whose path contains any forbidden path segment.                 |
 | `includeGlobs(List<Glob>)`    | Filter: keep events matching at least one glob.                                     |
 | `excludeGlobs(List<Glob>)`    | Filter: drop events matching any glob.                                              |
+| `anchorGlobs(root, globs)`    | Makes project-relative globs match the paths `FileWatcher` emits.                   |
 | `ReloadOrchestrator`          | Wires strategy + watcher + filters + debounce. Exposes `start/stop/reload/restart`. |
 | `AnsiPresenter`               | Default human-readable terminal output.                                             |
 | `JsonPresenter`               | One JSON object per event line (same schema as `--format=json`).                    |

@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:args/args.dart';
 import 'package:glob/glob.dart';
 import 'package:hmr/hmr.dart';
-import 'package:path/path.dart' as path;
 import 'package:yaml/yaml.dart';
 
 final _argParser = ArgParser()
@@ -63,16 +62,7 @@ Future<void> main(List<String> arguments) async {
     args: appArgs,
   );
 
-  // Glob.matches() canonicalises the input path to absolute before matching.
-  // Relative patterns like **/*.dart compile to regexes that cannot match an
-  // absolute path (they expect a non-'/' first character). Making the patterns
-  // absolute here ensures the compiled regex anchors at the project root and
-  // matches the canonicalised paths correctly.
   final root = Directory.current.path;
-  List<Glob> absoluteGlobs(List<Glob>? globs, String fallback) =>
-      (globs ?? [Glob(fallback)])
-          .map((g) => Glob(path.join(root, g.pattern)))
-          .toList();
 
   // `.dart_tool` is always excluded — the user cannot opt back in. Everything
   // else is overridable: when `hmr.excludes` is set in pubspec.yaml the user
@@ -85,8 +75,10 @@ Future<void> main(List<String> arguments) async {
     watcher: FileWatcher(root),
     filters: [
       ignoreSegment(const ['.dart_tool']),
-      excludeGlobs(absoluteGlobs(excludes, '**')),
-      includeGlobs(absoluteGlobs(config?.includes, '**.dart')),
+      excludeGlobs(anchorGlobs(root, excludes)),
+      includeGlobs(
+        anchorGlobs(root, config?.includes ?? [Glob('**.dart')]),
+      ),
     ],
     debounce: Duration(milliseconds: config?.debounce ?? 0),
   );
@@ -113,7 +105,10 @@ Future<void> main(List<String> arguments) async {
   }
 
   ProcessSignal.sigint.watch().listen((_) => cleanup());
-  ProcessSignal.sigterm.watch().listen((_) => cleanup());
+  // Dart cannot watch SIGTERM on Windows.
+  if (!Platform.isWindows) {
+    ProcessSignal.sigterm.watch().listen((_) => cleanup());
+  }
 
   hotKeys.keys.listen((key) {
     switch (key) {

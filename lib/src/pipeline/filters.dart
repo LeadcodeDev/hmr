@@ -20,6 +20,31 @@ FsFilter excludeGlobs(List<Glob> globs) {
   return (event) => !globs.any((g) => g.matches(event.path));
 }
 
+/// Anchors [globs] at [root], leaving absolute patterns untouched.
+///
+/// `Glob.matches` makes the path absolute before matching, so a relative
+/// pattern such as `**/*.dart` never matches. [root] is quoted because it may
+/// contain glob syntax, and uses `/` because `\` is an escape in a glob, even
+/// on Windows.
+List<Glob> anchorGlobs(
+  String root,
+  Iterable<Glob> globs, {
+  p.Context? context,
+}) {
+  final ctx = context ?? p.context;
+  final prefix = Glob.quote(p.posix.joinAll(ctx.split(root)
+      .map((segment) => segment.replaceAll(ctx.separator, '/'))));
+  return [
+    for (final glob in globs)
+      Glob(
+        ctx.isAbsolute(glob.pattern)
+            ? glob.pattern
+            : p.posix.join(prefix, glob.pattern),
+        context: ctx,
+      ),
+  ];
+}
+
 /// Default exclusion globs applied when the user does not set `hmr.excludes`
 /// in `pubspec.yaml`. Covers tests, common build/doc directories, IDE config,
 /// and editor temp/backup artefacts that would otherwise trigger spurious
