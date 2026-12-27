@@ -272,4 +272,78 @@ void main() {
 
     expect(events.last, isA<RunnerStopped>());
   });
+
+  test('reloads requested while one is waiting share it', () async {
+    final service = _FakeVmService([true, true]);
+    final strategy = VmServiceProcessStrategy(
+      entrypoint: entrypoint,
+      launcher: (_, __) async => _fakeLaunchResult(service),
+    );
+    final events = <RunnerEvent>[];
+    strategy.events.listen(events.add);
+    await strategy.start();
+
+    final running = strategy.reload(trigger: 'a.dart');
+    await Future<void>.delayed(Duration.zero);
+    final joined = [
+      strategy.reload(trigger: 'b.dart'),
+      strategy.reload(trigger: 'c.dart'),
+      strategy.reload(trigger: 'd.dart'),
+    ];
+    await Future.wait([running, ...joined]);
+    await strategy.dispose();
+
+    expect(
+      events.whereType<CompileStarted>().map((e) => e.trigger),
+      ['a.dart', 'd.dart'],
+    );
+  });
+
+  test('a joined entrypoint change still forces a restart', () async {
+    var launches = 0;
+    final strategy = VmServiceProcessStrategy(
+      entrypoint: entrypoint,
+      launcher: (_, __) async {
+        launches++;
+        return _fakeLaunchResult(_FakeVmService([true]));
+      },
+    );
+    await strategy.start();
+
+    await Future.wait([
+      strategy.reload(trigger: 'a.dart'),
+      strategy.reload(trigger: entrypoint.path),
+      strategy.reload(trigger: 'b.dart'),
+    ]);
+    await strategy.dispose();
+
+    expect(launches, 2);
+  });
+
+  test('the crash report keeps the end of a long stderr', () async {
+    final process = _FakeProcess();
+    final strategy = VmServiceProcessStrategy(
+      entrypoint: entrypoint,
+      onOutput: (_, __) {},
+      launcher: (_, __) async => LaunchResult(
+        process: process,
+        service: _FakeVmService(const []),
+        stderrLines: Stream.fromIterable([
+          for (var i = 0; i < 5000; i++) 'log $i',
+          'Unhandled exception:',
+        ]),
+        serviceUri: 'http://127.0.0.1:0/test/',
+        devToolsUri: null,
+      ),
+    );
+    final crash = strategy.events.firstWhere((e) => e is ProcessCrashed);
+    await strategy.start();
+    process.crashWith(255);
+
+    final lines = ((await crash) as ProcessCrashed).stderr.split('\n');
+    await strategy.dispose();
+
+    expect(lines, hasLength(1000));
+    expect(lines.last, 'Unhandled exception:');
+  });
 }

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
@@ -25,6 +26,18 @@ void printOutput(OutputChannel channel, String line) =>
 /// Exit code of the `dart` executable when the program does not compile.
 const _compileErrorExitCode = 254;
 
+/// Stderr lines kept for crash reports. The VM prints the uncaught exception
+/// last, and every line has already been shown live.
+const _maxStderrLines = 1000;
+
+class _ReloadRequest {
+  String trigger;
+  FsEvent? fileEvent;
+  late final Future<ReloadOutcome> outcome;
+
+  _ReloadRequest(this.trigger, this.fileEvent);
+}
+
 class VmServiceProcessStrategy implements RunStrategy {
   final File entrypoint;
   final List<String> args;
@@ -49,6 +62,7 @@ class VmServiceProcessStrategy implements RunStrategy {
   StreamSubscription<List<int>>? _inputSub;
   bool _inputDone = false;
   Future<void> _lastOperation = Future.value();
+  _ReloadRequest? _waiting;
   bool _disposed = false;
 
   final _events = StreamController<RunnerEvent>.broadcast();
@@ -110,13 +124,14 @@ class VmServiceProcessStrategy implements RunStrategy {
     _service = service;
     _serviceUri = result.serviceUri;
     _devToolsUri = result.devToolsUri;
-    final errors = <String>[];
+    final errors = Queue<String>();
     final stderrDone = Completer<void>();
     result.stdoutLines.listen((line) => onOutput(OutputChannel.stdout, line));
     result.stderrLines.listen(
       (line) {
         onOutput(OutputChannel.stderr, line);
         errors.add(line);
+        if (errors.length > _maxStderrLines) errors.removeFirst();
       },
       onDone: () {
         if (!stderrDone.isCompleted) stderrDone.complete();
@@ -182,7 +197,7 @@ class VmServiceProcessStrategy implements RunStrategy {
 
   void _watchForCrash(
     Process process,
-    List<String> errors,
+    Queue<String> errors,
     Future<void> stderrDone,
   ) {
     process.exitCode.then((code) async {
@@ -208,12 +223,32 @@ class VmServiceProcessStrategy implements RunStrategy {
     return main.id!;
   }
 
+  /// A reload picks up everything on disk when it begins, so requests made
+  /// while one is still waiting for its turn join it.
   @override
   Future<ReloadOutcome> reload({
     String trigger = 'manual',
     FsEvent? fileEvent,
-  }) =>
-      _serialized(() => _doReload(trigger, fileEvent));
+  }) {
+    final waiting = _waiting;
+    if (waiting != null) {
+      // The entrypoint decides between a reload and a restart: keep it.
+      if (!_isEntrypoint(waiting.trigger)) {
+        waiting.trigger = trigger;
+        waiting.fileEvent = fileEvent;
+      }
+      return waiting.outcome;
+    }
+
+    final request = _waiting = _ReloadRequest(trigger, fileEvent);
+    return request.outcome = _serialized(() {
+      _waiting = null;
+      return _doReload(request.trigger, request.fileEvent);
+    });
+  }
+
+  bool _isEntrypoint(String trigger) =>
+      p.canonicalize(trigger) == p.canonicalize(entrypoint.path);
 
   @override
   Future<ReloadOutcome> restart({
@@ -239,8 +274,7 @@ class VmServiceProcessStrategy implements RunStrategy {
     // after a hot reload so any initialisation changes would be invisible.
     // We decide before emitting so the CompileStarted event carries the
     // correct kind hint for presenters.
-    final isEntrypoint =
-        p.canonicalize(trigger) == p.canonicalize(entrypoint.path);
+    final isEntrypoint = _isEntrypoint(trigger);
     _emit(CompileStarted(
       DateTime.now(),
       trigger,

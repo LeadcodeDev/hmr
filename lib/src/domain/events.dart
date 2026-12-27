@@ -230,7 +230,7 @@ class ReloadFailed extends RunnerEvent {
 
 /// Emitted when the child process exits with a non-zero code unexpectedly
 /// (uncaught exception in main, explicit exit(N), etc).
-/// `stderr` carries the full buffered stderr verbatim — never truncated.
+/// `stderr` carries the last 1000 stderr lines, verbatim.
 class ProcessCrashed extends RunnerEvent {
   final int exitCode;
   final String stderr;
