@@ -144,7 +144,7 @@ class VmServiceProcessStrategy implements RunStrategy {
         kind: ReloadKind.hotRestart,
       ));
       final sw = Stopwatch()..start();
-      return await _restartAfterCrash(sw);
+      return await _relaunch(sw);
     } finally {
       completer.complete();
       if (identical(_inFlight, completer.future)) _inFlight = null;
@@ -168,13 +168,8 @@ class VmServiceProcessStrategy implements RunStrategy {
 
     final service = _service;
     final isolateId = _mainIsolateId;
-    if (service == null || isolateId == null) {
-      _emit(CompileFailed(DateTime.now(), 'VM service not connected'));
-      return ReloadOutcome.failed;
-    }
-
-    if (isEntrypoint) {
-      return await _restartAfterCrash(sw);
+    if (isEntrypoint || service == null || isolateId == null) {
+      return await _relaunch(sw);
     }
 
     try {
@@ -185,29 +180,40 @@ class VmServiceProcessStrategy implements RunStrategy {
         return ReloadOutcome.ok;
       }
 
-      // Shape change — hot reload not possible, fall back to full restart
-      final notices = report.json?['notices'];
-      final reason = notices is List
-          ? notices.map((n) => (n as Map?)?['message'] ?? n).join('; ')
-          : 'no notices';
-      stderr.writeln('[hmr] hot-reload rejected ($reason) — restarting');
-      await _killProcess();
-      await _launch();
-      _emit(CompileSucceeded(DateTime.now(), sw.elapsed));
-      _emit(ReloadSucceeded(DateTime.now(), ReloadKind.hotRestart));
-      return ReloadOutcome.fallbackUsed;
+      final notices = _notices(report);
+      final reason = notices.map((n) => n['message']).join('\n');
+      if (_isCompileError(notices)) {
+        _emit(CompileFailed(DateTime.now(), reason));
+        return ReloadOutcome.failed;
+      }
+
+      stderr.writeln('[hmr] hot-reload rejected '
+          '(${reason.isEmpty ? 'no notices' : reason}) — restarting');
+      return await _relaunch(sw);
     } on RPCError catch (e) {
       if (e.message == 'Service connection disposed') {
-        return await _restartAfterCrash(sw);
+        return await _relaunch(sw);
       }
       _emit(CompileFailed(DateTime.now(), e.message));
       return ReloadOutcome.failed;
     } catch (_) {
-      return await _restartAfterCrash(sw);
+      return await _relaunch(sw);
     }
   }
 
-  Future<ReloadOutcome> _restartAfterCrash(Stopwatch sw) async {
+  static List<Map<Object?, Object?>> _notices(ReloadReport report) {
+    final notices = report.json?['notices'];
+    return notices is List ? notices.whereType<Map>().toList() : const [];
+  }
+
+  /// The VM names the offending `class` when it cannot apply a valid program;
+  /// a program that does not compile only gets the compiler output.
+  static bool _isCompileError(List<Map<Object?, Object?>> notices) =>
+      notices.isNotEmpty &&
+      notices.every((n) =>
+          !n.containsKey('class') && '${n['message']}'.contains('Error: '));
+
+  Future<ReloadOutcome> _relaunch(Stopwatch sw) async {
     try {
       await _killProcess();
       await _launch();
