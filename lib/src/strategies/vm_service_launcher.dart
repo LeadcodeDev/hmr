@@ -5,6 +5,8 @@ import 'dart:io';
 import 'package:vm_service/vm_service_io.dart';
 import 'package:vm_service/vm_service.dart';
 
+import 'child_process.dart';
+
 /// Output of [launchWithVmService]. Carries the live child process, an open
 /// VM service connection, the post-URI stderr stream, and the URLs the VM
 /// printed at startup (used by presenters to surface debug entrypoints).
@@ -24,7 +26,24 @@ class LaunchResult {
   });
 }
 
+/// The child exited before hmr could attach to it, typically because the
+/// entrypoint does not compile. [stderr] holds what the child printed.
+class LaunchException implements Exception {
+  final int exitCode;
+  final String stderr;
+
+  LaunchException(this.exitCode, this.stderr);
+
+  @override
+  String toString() => stderr.isEmpty
+      ? 'process exited with code $exitCode before hmr could attach'
+      : stderr;
+}
+
 /// Spawns a Dart child process with the VM service enabled and connects to it.
+///
+/// Throws a [LaunchException] when the child exits before the connection is
+/// established.
 Future<LaunchResult> launchWithVmService(
   File entrypoint,
   List<String> args,
@@ -42,7 +61,8 @@ Future<LaunchResult> launchWithVmService(
     },
   );
 
-  final stderrController = StreamController<String>.broadcast();
+  // Single-subscription: buffers what the child prints until the caller listens.
+  final stderrController = StreamController<String>();
   final serviceUriCompleter = Completer<String>();
   final devToolsUriCompleter = Completer<String?>();
   final servicePattern = RegExp(r'listening on (https?://\S+)');
@@ -101,8 +121,16 @@ Future<LaunchResult> launchWithVmService(
         },
       );
 
-  final serviceUri = await serviceUriCompleter.future;
-  final service = await vmServiceConnectUri(wsUriFromHttpUri(serviceUri));
+  final String serviceUri;
+  final VmService service;
+  try {
+    serviceUri = await serviceUriCompleter.future;
+    service = await vmServiceConnectUri(wsUriFromHttpUri(serviceUri));
+  } catch (_) {
+    final exitCode = await process.exitWithin(const Duration(seconds: 2));
+    final lines = await stderrController.stream.toList();
+    throw LaunchException(exitCode, lines.join('\n'));
+  }
 
   // DevTools is printed right after the service line on the same channel,
   // so it's already in flight. Wait briefly for it; if it never arrives

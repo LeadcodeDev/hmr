@@ -64,9 +64,10 @@ class HotKeyController {
   Future<void> stop() async {
     if (_stopped) return;
     _stopped = true;
+    // Before the cancel: it closes stdin, whose modes can no longer be set.
+    if (_started) _setRawMode(false);
     await _sub?.cancel();
     _sub = null;
-    if (_started) _setRawMode(false);
     await _keys.close();
   }
 

@@ -6,6 +6,10 @@
 
 - Saving code that does not compile keeps the app running and shows the
   compiler error. The next valid save reloads.
+- An app that does not compile at startup no longer crashes `hmr` with a
+  `SocketException`: the compiler error is shown and the next save retries.
+- The terminal gets its echo and line mode back when `hmr` exits.
+- Output printed by the app before `hmr` attaches is no longer lost.
 
 ## 2.1.0
 

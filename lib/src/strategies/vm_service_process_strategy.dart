@@ -6,11 +6,15 @@ import 'package:vm_service/vm_service.dart';
 
 import '../domain/events.dart';
 import '../orchestrator/runtime_bridge.dart';
+import 'child_process.dart';
 import 'run_strategy.dart';
 import 'vm_service_launcher.dart';
 
 typedef VmServiceLauncherFn = Future<LaunchResult> Function(
     File entrypoint, List<String> args);
+
+/// Exit code of the `dart` executable when the program does not compile.
+const _compileErrorExitCode = 254;
 
 class VmServiceProcessStrategy implements RunStrategy {
   final File entrypoint;
@@ -41,10 +45,17 @@ class VmServiceProcessStrategy implements RunStrategy {
   @override
   Stream<RunnerEvent> get events => _events.stream;
 
+  /// Launches the child. When it does not compile, emits [CompileFailed] and
+  /// returns normally: the next [reload] launches it again.
   @override
   Future<void> start() async {
     final sw = Stopwatch()..start();
-    await _launch();
+    try {
+      await _launch();
+    } on LaunchException catch (e) {
+      _emit(CompileFailed(DateTime.now(), e.toString()));
+      return;
+    }
     _emit(RunnerStarted(
       DateTime.now(),
       elapsed: sw.elapsed,
@@ -76,9 +87,28 @@ class VmServiceProcessStrategy implements RunStrategy {
         if (!stderrDone.isCompleted) stderrDone.complete();
       },
     );
-    _mainIsolateId = await _resolveMainIsolateId(service);
+    Future<LaunchException> failure(int exitCode) async {
+      await stderrDone.future;
+      _process = null;
+      _service = null;
+      return LaunchException(exitCode, errors.join('\n'));
+    }
+
+    // Compilation runs after the VM service is up, so a broken entrypoint can
+    // accept the connection, even answer a few calls, and only then exit.
+    int? exitedWith;
+    unawaited(process.exitCode.then((code) => exitedWith = code));
+    try {
+      _mainIsolateId = await _resolveMainIsolateId(service);
+    } catch (_) {
+      final exitCode = await process.exitWithin(const Duration(seconds: 2));
+      throw await failure(exitCode);
+    }
     _bridge = RuntimeBridge(service: service, isolateId: _mainIsolateId!);
     await _bridge!.init();
+    if (exitedWith == _compileErrorExitCode) {
+      throw await failure(_compileErrorExitCode);
+    }
     _watchForCrash(process, errors, stderrDone.future);
   }
 

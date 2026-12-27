@@ -67,14 +67,14 @@ class HmrSession {
 
   void write(String path, String content) => _write(root, path, content);
 
-  /// Waits for the next event called [name], skipping the ones before it.
-  Future<Map<String, Object?>> next(String name) async {
+  /// Waits for the next event called [name] or [or], skipping the ones before it.
+  Future<Map<String, Object?>> next(String name, [String? or]) async {
     late Map<String, Object?> found;
     await until('event $name', () {
       final seen = events;
       while (_cursor < seen.length) {
         final event = seen[_cursor++];
-        if (event['event'] == name) {
+        if (event['event'] == name || event['event'] == or) {
           found = event;
           return true;
         }
@@ -85,9 +85,13 @@ class HmrSession {
   }
 
   /// Waits for [name], then lets the file watcher settle.
-  Future<void> ready([String name = 'started']) async {
-    await next(name);
+  Future<Map<String, Object?>> ready([
+    String name = 'started',
+    String? or,
+  ]) async {
+    final event = await next(name, or);
     await Future<void>.delayed(const Duration(seconds: 1));
+    return event;
   }
 
   /// Waits until the app prints [text] after this call.
