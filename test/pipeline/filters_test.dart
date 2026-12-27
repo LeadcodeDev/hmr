@@ -1,6 +1,7 @@
 import 'package:glob/glob.dart';
 import 'package:hmr/src/domain/events.dart';
 import 'package:hmr/src/pipeline/filters.dart';
+import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
 FsEvent _e(String path) => FsModified(path, DateTime.now());
@@ -45,6 +46,41 @@ void main() {
     test('accepts unmatched paths', () {
       final f = excludeGlobs([Glob('test/**')]);
       expect(f(_e('lib/x.dart')), isTrue);
+    });
+  });
+
+  group('anchorGlobs', () {
+    bool matches(p.Style style, String root, String pattern, String path) {
+      final context = p.Context(style: style, current: root);
+      return anchorGlobs(root, [Glob(pattern)], context: context)
+          .single
+          .matches(path);
+    }
+
+    test('matches paths relative to the root', () {
+      expect(matches(p.Style.posix, '/app', '**.dart', 'lib/a.dart'), isTrue);
+      expect(matches(p.Style.posix, '/app', 'lib/**', 'bin/a.dart'), isFalse);
+      expect(matches(p.Style.posix, '/', '**.dart', 'lib/a.dart'), isTrue);
+    });
+
+    test('matches under a root containing glob syntax', () {
+      for (final root in ['/dev/app[v2]', '/dev/{work}/app', '/dev/a*b']) {
+        expect(matches(p.Style.posix, root, '**.dart', 'lib/a.dart'), isTrue,
+            reason: root);
+      }
+    });
+
+    test('matches Windows paths', () {
+      const root = r'C:\Users\dev\app';
+      expect(matches(p.Style.windows, root, '**.dart', r'lib\a.dart'), isTrue);
+      expect(matches(p.Style.windows, root, 'test/**', r'lib\a.dart'), isFalse);
+      expect(matches(p.Style.windows, r'\\srv\share\app', '**.dart', r'lib\a.dart'),
+          isTrue);
+    });
+
+    test('keeps absolute patterns', () {
+      expect(matches(p.Style.posix, '/app', '/app/lib/**', 'lib/a.dart'),
+          isTrue);
     });
   });
 

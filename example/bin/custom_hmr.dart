@@ -31,7 +31,7 @@ Future<void> main(List<String> args) async {
     watcher: FileWatcher(root),
     filters: [
       ignoreSegment(const ['.git', '.dart_tool', '.idea', '.vscode']),
-      includeGlobs([Glob(p.join(root, '**.dart'))]),
+      includeGlobs(anchorGlobs(root, [Glob('**.dart')])),
     ],
     debounce: const Duration(milliseconds: 50),
   );

@@ -18,6 +18,8 @@
   as documented.
 - An invalid pubspec, `hmr:` block or glob is reported as a config error
   instead of an unhandled exception.
+- File changes are detected on Windows and in projects whose path contains
+  glob characters. Custom runners should build their globs with `anchorGlobs`.
 - Quitting during a restart no longer leaves the new child running.
 
 ## 2.1.0

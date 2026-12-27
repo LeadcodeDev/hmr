@@ -85,7 +85,7 @@ void main() {
         throwsA(
           isA<EntrypointResolutionError>()
               .having((e) => e.candidates, 'candidates',
-                  containsAll(['bin/absent.dart', 'bin/main.dart']))
+                  containsAll([p.join('bin', 'absent.dart'), p.join('bin', 'main.dart')]))
               .having((e) => e.toString(), 'toString',
                   contains('No Dart entrypoint found')),
         ),
@@ -107,9 +107,9 @@ void main() {
         fail('Expected throw');
       } on EntrypointResolutionError catch (e) {
         expect(e.candidates, [
-          'bin/configured.dart',
-          'bin/my_pkg.dart',
-          'bin/main.dart',
+          p.join('bin', 'configured.dart'),
+          p.join('bin', 'my_pkg.dart'),
+          p.join('bin', 'main.dart'),
         ]);
       }
     });
