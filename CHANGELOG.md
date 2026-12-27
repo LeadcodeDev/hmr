@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### New
+
+- `--forward-stdin` sends stdin to the app instead of reading hot keys, for
+  apps that read user input.
+
 ### Changed
 
 - `--format=json` wraps what the app prints in `output` events, so that every

@@ -33,6 +33,10 @@ class VmServiceProcessStrategy implements RunStrategy {
   /// Defaults to [printOutput].
   final OutputHandler onOutput;
 
+  /// Relayed to the child's stdin. Paused while no child is running, so bytes
+  /// received during a restart reach the next child.
+  final Stream<List<int>>? input;
+
   /// How long the child may take to exit on SIGTERM before it is killed.
   final Duration killTimeout;
 
@@ -42,6 +46,8 @@ class VmServiceProcessStrategy implements RunStrategy {
   String? _serviceUri;
   String? _devToolsUri;
   RuntimeBridge? _bridge;
+  StreamSubscription<List<int>>? _inputSub;
+  bool _inputDone = false;
   Future<void> _lastOperation = Future.value();
   bool _disposed = false;
 
@@ -64,6 +70,7 @@ class VmServiceProcessStrategy implements RunStrategy {
   VmServiceProcessStrategy({
     required this.entrypoint,
     this.args = const [],
+    this.input,
     this.onOutput = printOutput,
     this.killTimeout = const Duration(seconds: 5),
     VmServiceLauncherFn? launcher,
@@ -141,6 +148,36 @@ class VmServiceProcessStrategy implements RunStrategy {
       throw await failure(_compileErrorExitCode);
     }
     _watchForCrash(process, errors, stderrDone.future);
+    _relayInput(process);
+  }
+
+  void _relayInput(Process process) {
+    final input = this.input;
+    if (input == null) return;
+
+    // Writing to a child that has just exited fails; its exit is reported
+    // through the exit code.
+    process.stdin.done.ignore();
+    if (_inputDone) {
+      process.stdin.close().ignore();
+      return;
+    }
+    final sub = _inputSub ??= input.listen(null)
+      ..onDone(() {
+        _inputDone = true;
+        _process?.stdin.close().ignore();
+      });
+    sub.onData(process.stdin.add);
+    if (sub.isPaused) sub.resume();
+
+    process.exitCode.then((_) {
+      if (identical(process, _process)) _pauseInput();
+    });
+  }
+
+  void _pauseInput() {
+    final sub = _inputSub;
+    if (sub != null && !sub.isPaused) sub.pause();
   }
 
   void _watchForCrash(
@@ -273,6 +310,7 @@ class VmServiceProcessStrategy implements RunStrategy {
   }
 
   Future<void> _killProcess() async {
+    _pauseInput();
     try {
       await _service?.dispose();
     } catch (_) {}
@@ -300,6 +338,7 @@ class VmServiceProcessStrategy implements RunStrategy {
   Future<void> _dispose() async {
     if (_events.isClosed) return;
     await _killProcess();
+    await _inputSub?.cancel();
     _emit(RunnerStopped(DateTime.now()));
     await _events.close();
   }
